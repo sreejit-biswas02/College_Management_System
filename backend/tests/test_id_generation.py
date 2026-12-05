@@ -277,9 +277,9 @@ def test_concurrent_student_and_faculty_id_generation() -> None:
     try:
         dept = Department(code="CONCID", name="Concurrency ID Dept")
         setup_db.add(dept)
-        setup_db.commit()
-        setup_db.refresh(dept)
+        setup_db.flush()
         dept_id = dept.id
+        setup_db.commit()
 
         def _make_student(idx: int) -> str:
             db = SessionLocal()

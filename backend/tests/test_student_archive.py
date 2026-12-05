@@ -345,18 +345,20 @@ def test_concurrent_archive_requests_safe() -> None:
         )
         db.add(stu)
         db.flush()
-        created_students.append(stu.id)
+        stu_id = stu.id
+        admin_id = admin.id
+        created_students.append(stu_id)
         db.commit()
 
         admin_hdr = {
-            "Authorization": f"Bearer {create_access_token(str(admin.id), 'admin')}"
+            "Authorization": f"Bearer {create_access_token(str(admin_id), 'admin')}"
         }
         with TestClient(app) as client:
             with ThreadPoolExecutor(max_workers=6) as pool:
                 futures = [
                     pool.submit(
                         client.delete,
-                        f"/api/v1/admin/students/{stu.id}",
+                        f"/api/v1/admin/students/{stu_id}",
                         headers=admin_hdr,
                     )
                     for _ in range(6)
@@ -368,7 +370,7 @@ def test_concurrent_archive_requests_safe() -> None:
 
         count = db.scalar(
             select(func.count(Student.id)).where(
-                Student.id == stu.id,
+                Student.id == stu_id,
                 Student.is_archived.is_(True),
             )
         )

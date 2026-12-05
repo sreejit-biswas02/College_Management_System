@@ -103,8 +103,7 @@ College_Management_System/
 ├── frontend/
 │   ├── index.html
 │   ├── css/
-│   ├── js/
-│   └── build.sh
+│   └── js/
 ├── docs/
 ├── .gitignore
 └── README.md

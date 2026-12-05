@@ -26,7 +26,7 @@ def upgrade() -> None:
     sa.Column('entity_type', sa.String(length=20), nullable=False),
     sa.Column('scope_key', sa.String(length=100), nullable=False),
     sa.Column('last_value', sa.Integer(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('entity_type', 'scope_key', name='uq_id_sequences_entity_scope')
     )

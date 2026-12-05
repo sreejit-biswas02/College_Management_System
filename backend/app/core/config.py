@@ -2,7 +2,6 @@
 
 from functools import lru_cache
 from typing import Literal
-from urllib.parse import parse_qs, urlsplit
 
 from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -34,11 +33,11 @@ class Settings(BaseSettings):
     DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
 
-    DATABASE_URL: str = Field(..., repr=False)
+    DATABASE_URL: str = Field(
+        default="sqlite:///./college_management.db",
+        repr=False,
+    )
     DIRECT_DATABASE_URL: str | None = Field(default=None, repr=False)
-    DB_POOL_SIZE: int = Field(default=10, ge=1, le=100)
-    DB_MAX_OVERFLOW: int = Field(default=20, ge=0, le=100)
-    DB_POOL_RECYCLE: int = Field(default=1800, ge=60)
 
     SECRET_KEY: SecretStr
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=30, ge=5, le=1440)
@@ -60,25 +59,15 @@ class Settings(BaseSettings):
     MAX_DOCUMENT_UPLOAD_BYTES: int = Field(default=10 * 1024 * 1024, ge=1024)
     MAX_ASSIGNMENT_UPLOAD_BYTES: int = Field(default=20 * 1024 * 1024, ge=1024)
 
-    @staticmethod
-    def _normalize_postgres_url(url: str) -> str:
-        """Ensure PostgreSQL URLs use the psycopg3 SQLAlchemy dialect."""
-        if url.startswith("postgres://"):
-            return "postgresql+psycopg://" + url[len("postgres://") :]
-        if url.startswith("postgresql://"):
-            return "postgresql+psycopg://" + url[len("postgresql://") :]
-        return url
-
     @property
     def effective_database_url(self) -> str:
         """Return normalized SQLAlchemy database URL for application traffic."""
-        return self._normalize_postgres_url(self.DATABASE_URL)
+        return self.DATABASE_URL
 
     @property
     def effective_migration_database_url(self) -> str:
         """Return direct database URL for Alembic migrations if configured."""
-        raw = self.DIRECT_DATABASE_URL or self.DATABASE_URL
-        return self._normalize_postgres_url(raw)
+        return self.DIRECT_DATABASE_URL or self.DATABASE_URL
 
     @property
     def effective_r2_endpoint(self) -> str | None:
@@ -136,35 +125,7 @@ class Settings(BaseSettings):
             if any(not o.startswith("https://") for o in self.cors_origins):
                 raise ValueError("Production FRONTEND_URL origins must use https://.")
 
-            if not self._has_required_ssl(self.DATABASE_URL):
-                raise ValueError(
-                    "Production DATABASE_URL must require SSL (sslmode=require)."
-                )
-
-            if self.DIRECT_DATABASE_URL and not self._has_required_ssl(
-                self.DIRECT_DATABASE_URL
-            ):
-                raise ValueError(
-                    "Production DIRECT_DATABASE_URL must require SSL (sslmode=require)."
-                )
-
         return self
-
-    @staticmethod
-    def _has_required_ssl(url: str) -> bool:
-        """Return True when a PostgreSQL URL enforces SSL via query params."""
-        parsed = urlsplit(url)
-        if not parsed.scheme.lower().startswith("postgres"):
-            return False
-        query_params = parse_qs(parsed.query, keep_blank_values=True)
-        ssl_modes = [
-            val.strip().lower()
-            for key, values in query_params.items()
-            if key.lower() == "sslmode"
-            for val in values
-        ]
-        required_modes = {"require", "verify-ca", "verify-full"}
-        return len(ssl_modes) == 1 and ssl_modes[0] in required_modes
 
 
 @lru_cache

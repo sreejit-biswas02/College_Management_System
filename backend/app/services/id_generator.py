@@ -1,6 +1,6 @@
 """Concurrency-safe automatic ID generation for Students and Faculty."""
 
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.models.id_sequence import IDSequence
@@ -10,7 +10,7 @@ from app.services.exceptions import BusinessRuleError
 def _next_sequence_value(db: Session, *, entity_type: str, scope_key: str) -> int:
     """Atomically increment and return the next sequence number for a scope."""
     stmt = (
-        pg_insert(IDSequence)
+        sqlite_insert(IDSequence)
         .values(entity_type=entity_type, scope_key=scope_key, last_value=1)
         .on_conflict_do_update(
             index_elements=["entity_type", "scope_key"],

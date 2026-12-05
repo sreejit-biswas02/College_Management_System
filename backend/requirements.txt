@@ -9,7 +9,6 @@ uvicorn[standard]
 # Database
 # ==============================
 sqlalchemy
-psycopg[binary]
 alembic
 
 # ==============================

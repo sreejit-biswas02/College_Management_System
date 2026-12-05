@@ -127,10 +127,15 @@ def test_concurrent_users_and_race_conditions() -> None:
         db.add(asg)
         db.flush()
         created_ids["assignments"].append(asg.id)
+        admin_user_id = admin_user.id
+        stu_user_id = stu_user.id
+        stu_id = stu.id
+        offering_id = offering.id
+        asg_id = asg.id
         db.commit()
 
-        admin_tok = create_access_token(str(admin_user.id), UserRole.ADMIN.value)
-        stu_tok = create_access_token(str(stu_user.id), UserRole.STUDENT.value)
+        admin_tok = create_access_token(str(admin_user_id), UserRole.ADMIN.value)
+        stu_tok = create_access_token(str(stu_user_id), UserRole.STUDENT.value)
         admin_hdr = {"Authorization": f"Bearer {admin_tok}"}
         stu_hdr = {"Authorization": f"Bearer {stu_tok}"}
 
@@ -146,8 +151,8 @@ def test_concurrent_users_and_race_conditions() -> None:
                             "/api/v1/enrollments",
                             headers=admin_hdr,
                             json={
-                                "student_id": stu.id,
-                                "course_offering_id": offering.id,
+                                "student_id": stu_id,
+                                "course_offering_id": offering_id,
                             },
                         ),
                     )
@@ -162,10 +167,11 @@ def test_concurrent_users_and_race_conditions() -> None:
 
         enrollment_count = db.scalar(
             select(func.count(Enrollment.id)).where(
-                Enrollment.student_id == stu.id,
-                Enrollment.course_offering_id == offering.id,
+                Enrollment.student_id == stu_id,
+                Enrollment.course_offering_id == offering_id,
             )
         )
+        db.rollback()
         assert enrollment_count == 1
 
         # 2. Race condition test: 8 concurrent assignment submissions for same student
@@ -175,7 +181,7 @@ def test_concurrent_users_and_race_conditions() -> None:
                     pool.submit(
                         _timed_call,
                         lambda: client.post(
-                            f"/api/v1/assignments/{asg.id}/submissions",
+                            f"/api/v1/assignments/{asg_id}/submissions",
                             headers=stu_hdr,
                             json={"content": "Concurrent submission"},
                         ),
@@ -191,10 +197,11 @@ def test_concurrent_users_and_race_conditions() -> None:
 
         sub_count = db.scalar(
             select(func.count(Submission.id)).where(
-                Submission.assignment_id == asg.id,
-                Submission.student_id == stu.id,
+                Submission.assignment_id == asg_id,
+                Submission.student_id == stu_id,
             )
         )
+        db.rollback()
         assert sub_count == 1
 
         # 3. Concurrent dashboard reads (12 simultaneous requests)

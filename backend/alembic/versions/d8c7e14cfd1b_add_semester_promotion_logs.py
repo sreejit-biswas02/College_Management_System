@@ -28,7 +28,7 @@ def upgrade() -> None:
     sa.Column('old_semester', sa.Integer(), nullable=False),
     sa.Column('new_semester', sa.Integer(), nullable=False),
     sa.Column('promoted_by_user_id', sa.Integer(), nullable=False),
-    sa.Column('promoted_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('promoted_at', sa.DateTime(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
     sa.ForeignKeyConstraint(['promoted_by_user_id'], ['users.id'], ondelete='RESTRICT'),
     sa.ForeignKeyConstraint(['student_id'], ['students.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),

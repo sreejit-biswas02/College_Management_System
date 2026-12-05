@@ -282,7 +282,7 @@ def test_invalid_production_configuration_rejected() -> None:
         "_env_file": None,
         "ENVIRONMENT": "production",
         "DEBUG": False,
-        "DATABASE_URL": "postgresql+psycopg://u:p@db.internal:5432/cms?sslmode=require",
+        "DATABASE_URL": "sqlite:///./college_management.db",
         "SECRET_KEY": "A" * 48,
         "FRONTEND_URL": "https://portal.college.edu",
     }
@@ -290,6 +290,7 @@ def test_invalid_production_configuration_rejected() -> None:
     # Valid production config succeeds
     valid = Settings(**base_kwargs)
     assert valid.is_production is True
+    assert valid.effective_database_url == "sqlite:///./college_management.db"
 
     # DEBUG=True in production rejected
     with pytest.raises(ValidationError):
@@ -309,62 +310,12 @@ def test_invalid_production_configuration_rejected() -> None:
     with pytest.raises(ValidationError):
         Settings(**{**base_kwargs, "FRONTEND_URL": "http://portal.college.edu"})
 
-    # Missing sslmode, non-required sslmode, or duplicate sslmode rejected
-    for bad_db_url in (
-        "postgresql+psycopg://u:p@db.internal:5432/cms",
-        "postgresql+psycopg://u:p@db.internal:5432/cms?sslmode=disable",
-        "postgresql+psycopg://u:p@db.internal:5432/cms?sslmode=prefer",
-        "postgresql://u:p@ep-neon.aws.neon.tech/neondb?SSLMODE=allow",
-        "postgresql+psycopg://u:p@db.internal:5432/cms?sslmode=require&sslmode=disable",
-        "postgresql://u:p@ep-neon.aws.neon.tech/neondb?sslmode=require&SSLMODE=prefer",
-        "postgresql+psycopg://u:p@db.internal:5432/cms?sslmode=require&sslmode=require",
-    ):
-        with pytest.raises(ValidationError):
-            Settings(**{**base_kwargs, "DATABASE_URL": bad_db_url})
-
-    # Required SSL modes and case variations accepted (Neon & psycopg URLs)
-    for good_db_url in (
-        "postgresql+psycopg://u:p@db.internal:5432/cms?sslmode=require",
-        "postgresql://u:p@ep-neon.aws.neon.tech/neondb?sslmode=require",
-        "postgresql+psycopg://u:p@db.internal:5432/cms?SSLMODE=REQUIRE",
-        "postgresql://u:p@ep-neon.aws.neon.tech/neondb?SslMode=Verify-Full",
-    ):
-        cfg = Settings(**{**base_kwargs, "DATABASE_URL": good_db_url})
-        assert cfg.effective_database_url.startswith("postgresql+psycopg://")
-
-
-def test_production_direct_database_url_ssl_validation() -> None:
-    """Production DIRECT_DATABASE_URL enforces single required SSL mode."""
-    base_kwargs = {
-        "_env_file": None,
-        "ENVIRONMENT": "production",
-        "DEBUG": False,
-        "DATABASE_URL": "postgresql+psycopg://u:p@db.internal:5432/cms?sslmode=require",
-        "SECRET_KEY": "A" * 48,
-        "FRONTEND_URL": "https://portal.college.edu",
-    }
-
-    for good_direct_url in (
-        "postgresql://u:p@ep-neon.aws.neon.tech/neondb?sslmode=require",
-        "postgresql+psycopg://u:p@ep-neon.aws.neon.tech/neondb?sslmode=verify-full",
-    ):
-        cfg = Settings(**{**base_kwargs, "DIRECT_DATABASE_URL": good_direct_url})
-        assert cfg.effective_migration_database_url.startswith("postgresql+psycopg://")
-
-    for bad_direct_url in (
-        "postgresql://u:p@ep-neon.aws.neon.tech/neondb",
-        "postgresql://u:p@ep-neon.aws.neon.tech/neondb?sslmode=disable",
-        "postgresql://u:p@ep-neon.aws.neon.tech/neondb?sslmode=require&sslmode=disable",
-    ):
-        with pytest.raises(ValidationError):
-            Settings(**{**base_kwargs, "DIRECT_DATABASE_URL": bad_direct_url})
-
 
 def test_storage_timeout_configuration() -> None:
     """Storage timeout uses default when omitted and validates explicit bounds."""
     base_kwargs = {
         "_env_file": None,
-        "DATABASE_URL": "postgresql+psycopg://u:p@localhost:5432/cms",
+        "DATABASE_URL": "sqlite:///./college_management.db",
         "SECRET_KEY": "dev-secret-key",
     }
 
